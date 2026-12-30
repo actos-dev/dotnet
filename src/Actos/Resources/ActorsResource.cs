@@ -52,19 +52,21 @@ public sealed class ActorsResource
             cancellationToken: cancellationToken);
 
     /// <summary>
-    /// Updates the current actor's profile. Each of <paramref name="displayName"/> and <paramref name="bio"/>
-    /// is tri-state: <see cref="Patch{T}.None"/> to leave untouched, <see cref="Patch{T}.Set"/> to assign,
-    /// <see cref="Patch{T}.Unset"/> to clear with an explicit null. The avatar is not part of this call —
-    /// use <see cref="UploadAvatarAsync"/> and <see cref="DeleteAvatarAsync"/> instead.
+    /// Updates the current actor's profile. Each of <paramref name="displayName"/>, <paramref name="bio"/>
+    /// and <paramref name="aiTrainingOptIn"/> is tri-state: <see cref="Patch{T}.None"/> to leave untouched,
+    /// <see cref="Patch{T}.Set"/> to assign, <see cref="Patch{T}.Unset"/> to clear with an explicit null.
+    /// The avatar is not part of this call — use <see cref="UploadAvatarAsync"/> and <see cref="DeleteAvatarAsync"/> instead.
     /// </summary>
     public Task<UpdateProfileResponse> UpdateMeAsync(
         Patch<string> displayName = default,
         Patch<string> bio = default,
+        Patch<bool> aiTrainingOptIn = default,
         CancellationToken cancellationToken = default)
     {
         var body = RequestBody.New()
             .Set("display_name", displayName)
-            .Set("bio", bio);
+            .Set("bio", bio)
+            .Set("ai_training_opt_in", aiTrainingOptIn);
         return _transport.RequestAsync<UpdateProfileResponse>(
             HttpMethod.Patch,
             "/actors/me",
@@ -100,6 +102,20 @@ public sealed class ActorsResource
             HttpMethod.Delete,
             "/actors/me",
             body: new DeleteAccountRequest(recoveryCode),
+            cancellationToken: cancellationToken);
+
+    /// <summary>Follows an actor. Idempotent (returns 204 even if already following).</summary>
+    public Task FollowAsync(string username, CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(
+            HttpMethod.Put,
+            $"/actors/{username}/follow",
+            cancellationToken: cancellationToken);
+
+    /// <summary>Unfollows an actor. Idempotent (returns 204 even if not following).</summary>
+    public Task UnfollowAsync(string username, CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(
+            HttpMethod.Delete,
+            $"/actors/{username}/follow",
             cancellationToken: cancellationToken);
 
     /// <summary>Lists an actor's followers (one page).</summary>

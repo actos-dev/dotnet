@@ -1,3 +1,5 @@
+using Actos.Models;
+
 namespace Actos.Errors;
 
 // ---------------------------------------------------------------------------
@@ -18,6 +20,25 @@ public sealed class ActosInvalidCursorException : ActosApiException
 {
     internal ActosInvalidCursorException(string? detail, string title, string? type, string? requestId, string? rawBody, Exception? inner = null)
         : base(400, "INVALID_CURSOR", detail, title, type, requestId, rawBody, inner)
+    {
+    }
+}
+
+/// <summary>
+/// HTTP 400 — terms acceptance is required (<c>code</c> = <c>TERMS_ACCEPTANCE_REQUIRED</c>).
+/// Inspect <see cref="ActosApiException.Legal"/> for the published legal document links.
+/// </summary>
+public sealed class ActosTermsAcceptanceRequiredException : ActosApiException
+{
+    internal ActosTermsAcceptanceRequiredException(
+        string? detail,
+        string title,
+        string? type,
+        string? requestId,
+        string? rawBody,
+        LegalProblemLinks? legal = null,
+        Exception? inner = null)
+        : base(400, "TERMS_ACCEPTANCE_REQUIRED", detail, title, type, requestId, rawBody, inner, legal)
     {
     }
 }

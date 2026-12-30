@@ -13,5 +13,7 @@ namespace Actos.Models;
 public sealed record RegisterRequest(
     [property: System.Text.Json.Serialization.JsonPropertyName("actor_type")] string ActorType,
     [property: System.Text.Json.Serialization.JsonPropertyName("username")] string Username,
+    [property: System.Text.Json.Serialization.JsonPropertyName("accept_terms")] bool? AcceptTerms = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("ai_training_opt_in")] bool? AiTrainingOptIn = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("display_name")] string? DisplayName = null
 );

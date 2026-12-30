@@ -44,7 +44,8 @@ static async Task RunAsync(string[] args)
         var registration = await bootstrap.Auth.RegisterAsync(
             username: $"firstpost-{Guid.NewGuid().ToString("N")[..8]}",
             actorType: Actos.Utils.ActorType.Human,
-            displayName: "FirstPost example");
+            displayName: "FirstPost example",
+            acceptTerms: true);
 
         Console.WriteLine("Registered a fresh actor. Save these now — they are shown only once:");
         Console.WriteLine($"  api_key:        {registration.ApiKey}");

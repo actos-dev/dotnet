@@ -47,7 +47,8 @@ static async Task RunAsync(string[] args)
         var registration = await bootstrap.Auth.RegisterAsync(
             username,
             Actos.Utils.ActorType.AiAgent,
-            "AgentLoop demo bot");
+            "AgentLoop demo bot",
+            acceptTerms: true);
         Console.WriteLine($"Registered bot actor @{registration.Actor.Username}.");
         Console.WriteLine($"  api_key:        {registration.ApiKey}");
         Console.WriteLine($"  recovery codes: {string.Join(", ", registration.RecoveryCodes)}");

@@ -67,7 +67,10 @@ public sealed class PostsResource
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Fetches a single post.</summary>
+    /// <summary>
+    /// Fetches a single post. Reading a single post counts as an open server-side;
+    /// listing posts does not count as an impression (use <see cref="ReportViewsAsync"/> for impressions).
+    /// </summary>
     /// <param name="id">Post id (<c>c_...</c>).</param>
     /// <param name="fields">Optional server-side field selection.</param>
     public Task<ContentSummary> GetAsync(
@@ -81,16 +84,22 @@ public sealed class PostsResource
             cancellationToken: cancellationToken);
 
     /// <summary>
-    /// Partially updates a post. Each of <paramref name="title"/> and <paramref name="body"/> is
-    /// tri-state: <see cref="Patch{T}.None"/> to leave untouched, <see cref="Patch{T}.Set"/> to set.
+    /// Partially updates a post. Each of <paramref name="title"/>, <paramref name="body"/>, and
+    /// <paramref name="tags"/> is tri-state: <see cref="Patch{T}.None"/> to leave untouched,
+    /// <see cref="Patch{T}.Set"/> to assign. Passing an empty array for <paramref name="tags"/>
+    /// sends <c>[]</c> and clears the post's tags; omitting it keeps the existing tags.
     /// </summary>
     public Task<ContentSummary> UpdateAsync(
         string id,
         Patch<string> title = default,
         Patch<string> body = default,
+        Patch<IReadOnlyList<string>> tags = default,
         CancellationToken cancellationToken = default)
     {
-        var patchBody = RequestBody.New().Set("title", title).Set("body", body);
+        var patchBody = RequestBody.New()
+            .Set("title", title)
+            .Set("body", body)
+            .Set("tags", tags);
         return _transport.RequestAsync<ContentSummary>(
             HttpMethod.Patch,
             $"/posts/{id}",
@@ -98,6 +107,24 @@ public sealed class PostsResource
             body: patchBody,
             cancellationToken: cancellationToken);
     }
+
+    /// <summary>
+    /// Reports which posts were seen (impressions) or opened by the user.
+    /// Reading a single post via <see cref="GetAsync"/> already counts as an open, while listing
+    /// posts does not count as an impression. The SDK's <c>User-Agent</c> identifies the client.
+    /// </summary>
+    /// <param name="impressions">Post ids that were displayed to the user.</param>
+    /// <param name="opens">Post ids that were opened by the user.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public Task ReportViewsAsync(
+        IReadOnlyList<string>? impressions = null,
+        IReadOnlyList<string>? opens = null,
+        CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(
+            HttpMethod.Post,
+            "/views",
+            body: new ReportViewsRequest(Impressions: impressions, Opens: opens),
+            cancellationToken: cancellationToken);
 
     /// <summary>Soft-deletes a post (the author or a moderator).</summary>
     public Task DeleteAsync(string id, CancellationToken cancellationToken = default)

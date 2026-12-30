@@ -121,4 +121,36 @@ public class ErrorMappingTests
 
         Assert.Equal("req-from-header", ex.RequestId);
     }
+
+    [Fact]
+    public async Task TermsAcceptanceRequired_400_Maps_To_Typed_Exception_With_Legal_Links()
+    {
+        const string body =
+            "{\"type\":\"about:blank\",\"title\":\"Terms required\",\"status\":400," +
+            "\"code\":\"TERMS_ACCEPTANCE_REQUIRED\",\"detail\":\"Accept terms to register.\"," +
+            "\"request_id\":\"req-legal-1\"," +
+            "\"legal\":{\"version\":\"2026-09-01\",\"api_url\":\"/legal\"," +
+            "\"terms\":\"https://actos.example/legal/terms\"," +
+            "\"privacy\":\"https://actos.example/legal/privacy\"," +
+            "\"cookies\":\"https://actos.example/legal/cookies\"," +
+            "\"rules\":\"https://actos.example/legal/rules\"}}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(400, body, "application/problem+json"));
+        using var client = TestHarness.BuildClient(handler);
+
+        var ex = await Assert.ThrowsAsync<ActosTermsAcceptanceRequiredException>(
+            () => client.Auth.RegisterAsync("alice", "human", acceptTerms: false));
+
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Equal("TERMS_ACCEPTANCE_REQUIRED", ex.ErrorCode);
+        Assert.Equal("req-legal-1", ex.RequestId);
+        Assert.NotNull(ex.Legal);
+        Assert.Equal("2026-09-01", ex.Legal!.Version);
+        Assert.Equal("/legal", ex.Legal.ApiUrl);
+        Assert.Equal("https://actos.example/legal/terms", ex.Legal.Terms);
+        Assert.Equal("https://actos.example/legal/privacy", ex.Legal.Privacy);
+        Assert.Equal("https://actos.example/legal/cookies", ex.Legal.Cookies);
+        Assert.Equal("https://actos.example/legal/rules", ex.Legal.Rules);
+    }
 }

@@ -11,5 +11,6 @@ using System.Text.Json.Serialization;
 namespace Actos.Models;
 
 public sealed record UpdateProfileResponse(
-    [property: System.Text.Json.Serialization.JsonPropertyName("actor")] ActorSummary Actor
+    [property: System.Text.Json.Serialization.JsonPropertyName("actor")] ActorSummary Actor,
+    [property: System.Text.Json.Serialization.JsonPropertyName("consent")] ConsentSummary? Consent = null
 );

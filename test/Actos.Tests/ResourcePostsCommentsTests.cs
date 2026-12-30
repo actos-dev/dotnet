@@ -180,4 +180,86 @@ public class ResourcePostsCommentsTests
         Assert.Equal("/posts/c-1", handler.LastRequest!.RequestUri!.AbsolutePath);
         Assert.Equal(HttpMethod.Delete, handler.LastRequest.Method);
     }
+
+    [Fact]
+    public async Task UpdatePost_Tags_Handles_Omitted_Empty_And_Replaced()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, ContentJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, ContentJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, ContentJson));
+        using var client = TestHarness.BuildClient(handler);
+
+        // Omitted tags must not appear on the wire.
+        await client.Posts.UpdateAsync("c-1", title: Patch<string>.Set("Keep tags"));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            Assert.False(doc.RootElement.TryGetProperty("tags", out _));
+        }
+
+        // Explicit empty array must survive on the wire to clear tags.
+        await client.Posts.UpdateAsync("c-1", tags: Patch<IReadOnlyList<string>>.Set(Array.Empty<string>()));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            var tagsEl = doc.RootElement.GetProperty("tags");
+            Assert.Equal(JsonValueKind.Array, tagsEl.ValueKind);
+            Assert.Equal(0, tagsEl.GetArrayLength());
+        }
+
+        // Replacement list sends the new tags.
+        await client.Posts.UpdateAsync("c-1", tags: Patch<IReadOnlyList<string>>.Set(new[] { "dotnet", "sdk" }));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            var tagsEl = doc.RootElement.GetProperty("tags");
+            Assert.Equal(new[] { "dotnet", "sdk" }, tagsEl.EnumerateArray().Select(e => e.GetString()).ToArray());
+        }
+    }
+
+    [Fact]
+    public async Task GetPost_Deserializes_AuthorAvatar_Attachments_And_ViewCounts()
+    {
+        const string richPost =
+            "{\"id\":\"c-1\",\"content_type\":\"post\",\"author\":{\"id\":\"a-1\",\"username\":\"alice\"," +
+            "\"actor_type\":\"human\",\"avatar_url\":\"https://cdn.example/a.webp\",\"created_at\":\"2026-01-01T00:00:00Z\"}," +
+            "\"author_deleted\":false,\"body\":\"hi\",\"body_format\":\"markdown\"," +
+            "\"score\":1,\"upvotes\":1,\"downvotes\":0,\"comment_count\":0,\"tags\":[\"news\"]," +
+            "\"attachments\":[{\"id\":\"u-1\",\"url\":\"https://cdn.example/p.webp\",\"content_type\":\"image/webp\",\"byte_size\":123,\"width\":10,\"height\":10,\"created_at\":\"2026-01-01T00:00:00Z\"}]," +
+            "\"impression_count\":42,\"open_count\":7," +
+            "\"created_at\":\"2026-01-01T00:00:00Z\",\"deleted\":false,\"is_cross_post\":false}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, richPost));
+        handler.Enqueue(TestHarness.JsonResponse(200, ContentJson));
+        using var client = TestHarness.BuildClient(handler);
+
+        var post = await client.Posts.GetAsync("c-1");
+        Assert.Equal("https://cdn.example/a.webp", post.Author.AvatarUrl);
+        Assert.NotNull(post.Attachments);
+        Assert.Single(post.Attachments!);
+        Assert.Equal("u-1", post.Attachments![0].Id);
+        Assert.Equal(42, post.ImpressionCount);
+        Assert.Equal(7, post.OpenCount);
+
+        var legacy = await client.Posts.GetAsync("c-1");
+        Assert.Null(legacy.ImpressionCount);
+        Assert.Null(legacy.OpenCount);
+    }
+
+    [Fact]
+    public async Task ReportViews_Sends_Post_With_Impressions_And_Opens()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NoContent));
+        using var client = TestHarness.BuildClient(handler);
+
+        await client.Posts.ReportViewsAsync(impressions: new[] { "c-1", "c-2" }, opens: new[] { "c-1" });
+
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("/views", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.True(handler.LastRequest.Headers.UserAgent.Any());
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        Assert.Equal(new[] { "c-1", "c-2" }, doc.RootElement.GetProperty("impressions").EnumerateArray().Select(e => e.GetString()).ToArray());
+        Assert.Equal(new[] { "c-1" }, doc.RootElement.GetProperty("opens").EnumerateArray().Select(e => e.GetString()).ToArray());
+    }
 }

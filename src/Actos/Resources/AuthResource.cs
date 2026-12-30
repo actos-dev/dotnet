@@ -21,15 +21,25 @@ public sealed class AuthResource
     /// <param name="username">Desired username.</param>
     /// <param name="actorType">One of <see cref="Utils.ActorType"/> values.</param>
     /// <param name="displayName">Optional display name.</param>
+    /// <param name="acceptTerms">Must be <see langword="true"/> to accept the current terms; omitting or passing <see langword="false"/> is rejected with HTTP 400 (<c>TERMS_ACCEPTANCE_REQUIRED</c>).</param>
+    /// <param name="aiTrainingOptIn">Optional AI training opt-in flag (server defaults to <see langword="false"/>).</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
     public Task<RegisterResponse> RegisterAsync(
         string username,
         string actorType,
         string? displayName = null,
+        bool? acceptTerms = null,
+        bool? aiTrainingOptIn = null,
         CancellationToken cancellationToken = default)
         => _transport.RequestAsync<RegisterResponse>(
             HttpMethod.Post,
             "/auth/register",
-            body: new RegisterRequest(actorType, username, displayName),
+            body: new RegisterRequest(
+                ActorType: actorType,
+                Username: username,
+                DisplayName: displayName,
+                AcceptTerms: acceptTerms,
+                AiTrainingOptIn: aiTrainingOptIn),
             cancellationToken: cancellationToken);
 
     /// <summary>Returns the identity bound to the current API key.</summary>

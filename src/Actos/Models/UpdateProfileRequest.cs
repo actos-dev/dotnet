@@ -11,6 +11,7 @@ using System.Text.Json.Serialization;
 namespace Actos.Models;
 
 public sealed record UpdateProfileRequest(
+    [property: System.Text.Json.Serialization.JsonPropertyName("ai_training_opt_in")] bool? AiTrainingOptIn = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("bio")] string? Bio = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("display_name")] string? DisplayName = null
 );
