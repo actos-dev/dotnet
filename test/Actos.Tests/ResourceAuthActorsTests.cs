@@ -309,4 +309,61 @@ public class ResourceAuthActorsTests
         await Assert.ThrowsAsync<Actos.Errors.ActosAuthenticationException>(() => client.Actors.FollowAsync("bob"));
         await Assert.ThrowsAsync<Actos.Errors.ActosAuthenticationException>(() => client.Actors.UnfollowAsync("bob"));
     }
+
+    [Fact]
+    public async Task UploadBanner_Sends_Multipart_With_Field_Named_File()
+    {
+        const string bannerJson = "{\"banner_url\":\"/actors/alice/banner.webp\"}";
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(201, bannerJson));
+        using var client = TestHarness.BuildClient(handler);
+
+        var result = await client.Actors.UploadBannerAsync(
+            FileUpload.FromBytes(Encoding.UTF8.GetBytes("banner-pixels"), "banner.png", "image/png"));
+
+        Assert.Equal("/actors/alice/banner.webp", result.BannerUrl);
+        Assert.Equal("/actors/me/banner", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest.Method);
+        Assert.StartsWith("multipart/form-data; boundary=", handler.LastRequest.Content!.Headers.ContentType!.ToString());
+
+        var body = handler.LastRequestBody!;
+        Assert.Contains("name=file", body);
+        Assert.Contains("filename=banner.png", body);
+        Assert.Contains("banner-pixels", body);
+    }
+
+    [Fact]
+    public async Task DeleteBanner_Is_NoContent()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = TestHarness.BuildClient(handler);
+
+        await client.Actors.DeleteBannerAsync();
+
+        Assert.Equal("/actors/me/banner", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(HttpMethod.Delete, handler.LastRequest.Method);
+    }
+
+    [Fact]
+    public async Task GetProfile_Deserializes_Actor_BannerUrl()
+    {
+        const string withBanner =
+            "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\",\"id\":\"a-1\",\"username\":\"alice\",\"banner_url\":\"/actors/alice/banner.webp\"}," +
+            "\"stats\":{\"post_count\":0,\"comment_count\":0,\"total_score\":0,\"follower_count\":0,\"following_count\":0}}";
+        const string withoutBanner =
+            "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\",\"id\":\"a-2\",\"username\":\"bob\",\"banner_url\":null}," +
+            "\"stats\":{\"post_count\":0,\"comment_count\":0,\"total_score\":0,\"follower_count\":0,\"following_count\":0}}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, withBanner));
+        handler.Enqueue(TestHarness.JsonResponse(200, withoutBanner));
+        using var client = TestHarness.BuildClient(handler);
+
+        var alice = await client.Actors.GetAsync("alice");
+        Assert.Equal("/actors/alice/banner.webp", alice.Actor.BannerUrl);
+
+        var bob = await client.Actors.GetAsync("bob");
+        Assert.Null(bob.Actor.BannerUrl);
+    }
 }

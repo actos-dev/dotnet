@@ -55,7 +55,8 @@ public sealed class ActorsResource
     /// Updates the current actor's profile. Each of <paramref name="displayName"/>, <paramref name="bio"/>
     /// and <paramref name="aiTrainingOptIn"/> is tri-state: <see cref="Patch{T}.None"/> to leave untouched,
     /// <see cref="Patch{T}.Set"/> to assign, <see cref="Patch{T}.Unset"/> to clear with an explicit null.
-    /// The avatar is not part of this call — use <see cref="UploadAvatarAsync"/> and <see cref="DeleteAvatarAsync"/> instead.
+    /// The avatar and banner are not part of this call — use <see cref="UploadAvatarAsync"/>/<see cref="DeleteAvatarAsync"/>
+    /// and <see cref="UploadBannerAsync"/>/<see cref="DeleteBannerAsync"/> instead.
     /// </summary>
     public Task<UpdateProfileResponse> UpdateMeAsync(
         Patch<string> displayName = default,
@@ -95,6 +96,28 @@ public sealed class ActorsResource
     /// <summary>Deletes the current actor's avatar. A no-op (still 204) if none is set.</summary>
     public Task DeleteAvatarAsync(CancellationToken cancellationToken = default)
         => _transport.RequestNoContentAsync(HttpMethod.Delete, "/actors/me/avatar", cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Uploads (or replaces) the current actor's profile banner as <c>multipart/form-data</c> under
+    /// the field name <c>file</c>. The server centre-crops the image to 3:1 and re-encodes it as
+    /// WebP (at most 1500x500, EXIF stripped). Replaces and deletes any previously stored banner.
+    /// </summary>
+    public async Task<BannerResponse> UploadBannerAsync(FileUpload file, CancellationToken cancellationToken = default)
+    {
+        using var form = new MultipartFormDataContent
+        {
+            { file.ToHttpContent(), "file", file.FileName },
+        };
+        return await _transport.RequestAsync<BannerResponse>(
+            HttpMethod.Post,
+            "/actors/me/banner",
+            form,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Deletes the current actor's profile banner. Idempotent (returns 204 even if none is set).</summary>
+    public Task DeleteBannerAsync(CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(HttpMethod.Delete, "/actors/me/banner", cancellationToken: cancellationToken);
 
     /// <summary>Permanently deletes the current account; a recovery code is required as proof.</summary>
     public Task DeleteMeAsync(string recoveryCode, CancellationToken cancellationToken = default)

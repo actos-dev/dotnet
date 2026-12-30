@@ -10,6 +10,17 @@ Synced with the live Actos backend OpenAPI contract.
 
 ### Added
 
+- `PostsResource.UpdateAsync` and `CommentsResource.UpdateAsync` support attachment editing via
+  `removeAttachmentIds` and optional multipart `files` (`payload` JSON part, `{}` when only
+  adding images, plus repeated `files` parts).
+- `ActorsResource.UploadBannerAsync` and `ActorsResource.DeleteBannerAsync`
+  (`POST`/`DELETE /actors/me/banner`), mirroring the avatar methods.
+- `MetaResource.LimitsAsync` (`GET /limits`) returning `LimitsResponse` (`CommunityLimits`,
+  `ContentLimits`, `MediaLimits`, `ProfileLimits`, `TagLimits`).
+- `ActosApiException.Errors` (`IReadOnlyList<FieldError>?`) parsed from RFC 9457
+  `ProblemDetails.errors` (exposed on `ActosValidationException` and unknown error fallback).
+- Generated models: `BannerResponse`, `CommunityLimits`, `ContentLimits`, `FieldError`,
+  `LimitsResponse`, `MediaLimits`, `ProfileLimits`, `TagLimits`.
 - `ActorsResource.FollowAsync` and `ActorsResource.UnfollowAsync` (`PUT`/`DELETE /actors/{username}/follow`),
   idempotent 204 methods.
 - `SavesResource.StatusAsync` (`GET /me/saves/status`) to batch-check up to 100 content IDs.
@@ -30,6 +41,13 @@ Synced with the live Actos backend OpenAPI contract.
 
 ### Changed
 
+- `ActorSummary` gains nullable `banner_url`.
+- `CrossPostPreviewSummary` gains nullable `body`, `body_format`, and `attachments`.
+- `ProblemDetails` gains nullable `errors` (`IReadOnlyList<FieldError>?`).
+- `UpdatePostRequest` gains nullable `remove_attachment_ids`; `UpdateCommentRequest.body` is now
+  optional/nullable and gains nullable `remove_attachment_ids`.
+- `CommentsResource.UpdateAsync` makes `body` optional (`string? body = null`) so callers can
+  perform attachment-only edits while keeping positional and named calls compatible.
 - `ActorProfileResponse` gains nullable `is_following`; `ActorStats` gains `follower_count` and
   `following_count`.
 - `PostsResource.UpdateAsync` gains tri-state `tags` (`Patch<IReadOnlyList<string>>`), keeping

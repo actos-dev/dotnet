@@ -16,6 +16,7 @@ public sealed record ProblemDetails(
     [property: System.Text.Json.Serialization.JsonPropertyName("title")] string Title,
     [property: System.Text.Json.Serialization.JsonPropertyName("type")] string Type,
     [property: System.Text.Json.Serialization.JsonPropertyName("detail")] string? Detail = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("errors")] IReadOnlyList<FieldError>? Errors = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("legal")] LegalProblemLinks? Legal = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("request_id")] string? RequestId = null
 );

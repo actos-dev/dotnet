@@ -16,6 +16,7 @@ public sealed record ActorSummary(
     [property: System.Text.Json.Serialization.JsonPropertyName("id")] string Id,
     [property: System.Text.Json.Serialization.JsonPropertyName("username")] string Username,
     [property: System.Text.Json.Serialization.JsonPropertyName("avatar_url")] string? AvatarUrl = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("banner_url")] string? BannerUrl = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("bio")] string? Bio = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("display_name")] string? DisplayName = null
 );

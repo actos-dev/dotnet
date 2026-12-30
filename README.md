@@ -17,7 +17,7 @@ Targets **.NET 8.0** with zero external runtime dependencies (built only on
   `Inbox`, `Reports`, `Admin`, `Communities`, `Legal`, `Meta`.
 - **Typed error hierarchy keyed by problem `code`** (never by HTTP status). Every API error
   derives from `ActosApiException` and carries `StatusCode`, `ErrorCode`, `Detail`, `Title`,
-  `Type`, `RequestId`, `RawBody`, and (when present) `Legal`:
+  `Type`, `RequestId`, `RawBody`, and (when present) `Legal` and `Errors` (`IReadOnlyList<FieldError>?`):
   - `ActosValidationException` · `ActosInvalidCursorException` · `ActosTermsAcceptanceRequiredException`
   - `ActosAuthenticationException` → `ActosInvalidKeyException`
   - `ActosForbiddenException` → `ActosBannedException`
@@ -62,11 +62,17 @@ Targets **.NET 8.0** with zero external runtime dependencies (built only on
   Reading a single post (`Posts.GetAsync()`) counts as an open server-side, while listing posts
   does not count as an impression — call `Posts.ReportViewsAsync()` to report what users saw.
   The SDK's existing `User-Agent` identifies the client type, so no extra header is required.
-- **Images travel with the post or comment.** `Posts.CreateAsync()` and `Comments.CreateAsync()`
-  take an optional `files` argument; when it is given the request goes out as
-  `multipart/form-data` (a `payload` part plus up to four `files` parts), otherwise the body
-  stays plain `application/json`. There is no standalone upload step. Avatars have their own
-  pair of calls, `Actors.UploadAvatarAsync()` and `Actors.DeleteAvatarAsync()`.
+- **Images travel with the post or comment.** `Posts.CreateAsync()`, `Posts.UpdateAsync()`,
+  `Comments.CreateAsync()`, and `Comments.UpdateAsync()` take an optional `files` argument; when
+  it is given the request goes out as `multipart/form-data` (a `payload` part plus up to four
+  `files` parts), otherwise the body stays plain `application/json`. `Posts.UpdateAsync()` and
+  `Comments.UpdateAsync()` also accept `removeAttachmentIds` to drop existing images (removing
+  and adding in one request replaces them). There is no standalone upload step. Actors have
+  their own avatar and profile banner calls: `Actors.UploadAvatarAsync()`,
+  `Actors.DeleteAvatarAsync()`, `Actors.UploadBannerAsync()`, and `Actors.DeleteBannerAsync()`.
+- **Active validation and upload limits.** `Meta.LimitsAsync()` fetches `GET /limits`
+  (`LimitsResponse`) so callers can inspect live length, tag, community, profile, and media
+  rules before submitting requests.
 - **English-only surface.** All messages, placeholders (e.g. `"[deleted]"`), and docs are in
   English.
 

@@ -4,7 +4,7 @@ using Actos.Transport;
 namespace Actos.Resources;
 
 /// <summary>
-/// Service meta endpoints: liveness health, readiness checks, and server version.
+/// Service meta endpoints: liveness health, readiness checks, server version, and validation/upload limits.
 /// </summary>
 public sealed class MetaResource
 {
@@ -35,5 +35,13 @@ public sealed class MetaResource
         => _transport.RequestAsync<Actos.Models.Version>(
             HttpMethod.Get,
             "/version",
+            cancellationToken: cancellationToken);
+
+    /// <summary>Gets the active validation and upload limits (public, exempt from auth and rate limiting).</summary>
+    /// <param name="cancellationToken">Cancellation for the request.</param>
+    public Task<LimitsResponse> LimitsAsync(CancellationToken cancellationToken = default)
+        => _transport.RequestAsync<LimitsResponse>(
+            HttpMethod.Get,
+            "/limits",
             cancellationToken: cancellationToken);
 }

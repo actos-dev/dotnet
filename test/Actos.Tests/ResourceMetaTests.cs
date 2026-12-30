@@ -63,4 +63,60 @@ public class ResourceMetaTests
         Assert.Equal("abc1234", version.GitSha);
         Assert.Equal("0.1.0", version.VersionValue);
     }
+
+    [Fact]
+    public async Task Limits_Hits_Limits_Path_And_Deserializes_All_Sections()
+    {
+        const string limitsJson = """
+            {
+              "community": {
+                "description_max_length": 500,
+                "max_per_owner": 5,
+                "name_max_length": 32,
+                "name_min_length": 3,
+                "name_pattern": "^[a-z0-9-]+$"
+              },
+              "content": {
+                "body_max_length": 20000,
+                "title_max_length": 200
+              },
+              "media": {
+                "allowed_image_types": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+                "max_bytes_per_image": 5242880,
+                "max_dimension_px": 4096,
+                "max_images_per_content": 4,
+                "max_pixels": 16777216
+              },
+              "profile": {
+                "bio_max_length": 500,
+                "display_name_max_length": 64,
+                "username_max_length": 32,
+                "username_min_length": 3,
+                "username_pattern": "^[a-z0-9_-]+$"
+              },
+              "tags": {
+                "max_length": 32,
+                "max_per_post": 10,
+                "min_length": 1,
+                "pattern": "^[a-z0-9-]+$"
+              }
+            }
+            """;
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, limitsJson));
+        using var client = TestHarness.BuildClient(handler);
+
+        var limits = await client.Meta.LimitsAsync();
+
+        Assert.Equal("/limits", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(HttpMethod.Get, handler.LastRequest.Method);
+        Assert.Equal(5, limits.Community.MaxPerOwner);
+        Assert.Equal(20000, limits.Content.BodyMaxLength);
+        Assert.Equal(4, limits.Media.MaxImagesPerContent);
+        Assert.Equal(16777216L, limits.Media.MaxPixels);
+        Assert.Contains("image/webp", limits.Media.AllowedImageTypes);
+        Assert.Equal(64, limits.Profile.DisplayNameMaxLength);
+        Assert.Equal(10, limits.Tags.MaxPerPost);
+    }
 }
