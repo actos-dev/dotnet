@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (Release)
+        run: dotnet build -c Release --no-restore
+
+      - name: Test (Release)
+        run: dotnet test -c Release --no-build
+
+  endpoint-coverage:
+    name: Endpoint coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch backend OpenAPI spec
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/actos-dev/backend/main/docs/openapi.json \
+            -o "${RUNNER_TEMP}/openapi.json"
+
+      - name: Check endpoint parity
+        run: python3 scripts/check_endpoints.py "${RUNNER_TEMP}/openapi.json"

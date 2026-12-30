@@ -1,0 +1,6 @@
+{
+  "_comment": "Deliberate omissions from Actos.Client. Every key is 'METHOD /openapi/path'.",
+  "GET /docs/agent": "Plain-text llms.txt reference intended for agents and browsers rather than a typed SDK method.",
+  "GET /communities/{name}/banner": "Binary image download; apps fetch banner_url directly (passing Authorization: Bearer for private communities).",
+  "GET /communities/{name}/icon": "Binary image download; apps fetch icon_url directly (passing Authorization: Bearer for private communities)."
+}
