@@ -109,13 +109,49 @@ public sealed class CommentsResource
             $"/comments/{id}",
             cancellationToken: cancellationToken);
 
-    /// <summary>Updates a comment's body.</summary>
-    public Task<ContentSummary> UpdateAsync(string id, string body, CancellationToken cancellationToken = default)
-        => _transport.RequestAsync<ContentSummary>(
+    /// <summary>
+    /// Partially updates a comment's body and/or attachments. Existing attachments omitted from
+    /// <paramref name="removeAttachmentIds"/> are kept. When <paramref name="files"/> is given
+    /// the request goes out as <c>multipart/form-data</c> (a <c>payload</c> JSON part, <c>{}</c>
+    /// when only adding images, plus repeated <c>files</c> parts); new images are appended after
+    /// any remaining attachments up to <see cref="MultipartRequest.MaxFiles"/> total.
+    /// </summary>
+    /// <param name="id">Comment id (<c>c_...</c>).</param>
+    /// <param name="body">Optional new comment body.</param>
+    /// <param name="removeAttachmentIds">Optional attachment ids (<c>f_...</c>) to remove.</param>
+    /// <param name="files">Optional images to append (at most <see cref="MultipartRequest.MaxFiles"/> total after edit).</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public async Task<ContentSummary> UpdateAsync(
+        string id,
+        string? body = null,
+        IReadOnlyCollection<string>? removeAttachmentIds = null,
+        IReadOnlyCollection<FileUpload>? files = null,
+        CancellationToken cancellationToken = default)
+    {
+        var patchBody = RequestBody.New()
+            .Set("body", body);
+        if (removeAttachmentIds is { Count: > 0 })
+        {
+            patchBody.Set("remove_attachment_ids", removeAttachmentIds);
+        }
+
+        if (files is not { Count: > 0 })
+        {
+            return await _transport.RequestAsync<ContentSummary>(
+                HttpMethod.Patch,
+                $"/comments/{id}",
+                query: null,
+                body: patchBody,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        using var form = MultipartRequest.BuildPayloadWithFiles(patchBody, files);
+        return await _transport.RequestAsync<ContentSummary>(
             HttpMethod.Patch,
             $"/comments/{id}",
-            body: new UpdateCommentRequest(body),
-            cancellationToken: cancellationToken);
+            form,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Soft-deletes a comment (the author or a moderator).</summary>
     public Task DeleteAsync(string id, CancellationToken cancellationToken = default)

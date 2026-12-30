@@ -9,8 +9,15 @@ namespace Actos.Errors;
 /// <summary>HTTP 400 — the request failed validation (<c>code</c> = <c>VALIDATION_FAILED</c>).</summary>
 public sealed class ActosValidationException : ActosApiException
 {
-    internal ActosValidationException(string? detail, string title, string? type, string? requestId, string? rawBody, Exception? inner = null)
-        : base(400, "VALIDATION_FAILED", detail, title, type, requestId, rawBody, inner)
+    internal ActosValidationException(
+        string? detail,
+        string title,
+        string? type,
+        string? requestId,
+        string? rawBody,
+        Exception? inner = null,
+        IReadOnlyList<FieldError>? errors = null)
+        : base(400, "VALIDATION_FAILED", detail, title, type, requestId, rawBody, inner, errors: errors)
     {
     }
 }

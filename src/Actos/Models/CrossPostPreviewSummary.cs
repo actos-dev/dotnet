@@ -13,6 +13,9 @@ namespace Actos.Models;
 public sealed record CrossPostPreviewSummary(
     [property: System.Text.Json.Serialization.JsonPropertyName("author")] ActorSummary Author,
     [property: System.Text.Json.Serialization.JsonPropertyName("id")] string Id,
+    [property: System.Text.Json.Serialization.JsonPropertyName("attachments")] IReadOnlyList<UploadResponse>? Attachments = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("body")] string? Body = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("body_format")] string? BodyFormat = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("community")] CommunityRefSummary? Community = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("title")] string? Title = null
 );

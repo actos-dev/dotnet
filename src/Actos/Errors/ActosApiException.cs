@@ -39,6 +39,9 @@ public class ActosApiException : ActosException
     /// <summary>Legal document links returned on <c>TERMS_ACCEPTANCE_REQUIRED</c> responses, when present.</summary>
     public LegalProblemLinks? Legal { get; }
 
+    /// <summary>Structured field-level validation errors from the problem body, when present.</summary>
+    public IReadOnlyList<FieldError>? Errors { get; }
+
     /// <summary>
     /// Creates a new <see cref="ActosApiException"/>.
     /// </summary>
@@ -51,6 +54,7 @@ public class ActosApiException : ActosException
     /// <param name="rawBody">The raw problem+json body, if any.</param>
     /// <param name="innerException">The cause of this error, if any (if <see langword="null"/>, none).</param>
     /// <param name="legal">Legal document links from the problem body, if any.</param>
+    /// <param name="errors">Structured field-level validation errors from the problem body, if any.</param>
     internal ActosApiException(
         int statusCode,
         string errorCode,
@@ -60,7 +64,8 @@ public class ActosApiException : ActosException
         string? requestId,
         string? rawBody,
         Exception? innerException = null,
-        LegalProblemLinks? legal = null)
+        LegalProblemLinks? legal = null,
+        IReadOnlyList<FieldError>? errors = null)
         : base(BuildMessage(statusCode, errorCode, detail, title, requestId), innerException)
     {
         StatusCode = statusCode;
@@ -71,6 +76,7 @@ public class ActosApiException : ActosException
         RequestId = requestId;
         RawBody = rawBody;
         Legal = legal;
+        Errors = errors;
     }
 
     /// <summary>

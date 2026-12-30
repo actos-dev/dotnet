@@ -313,15 +313,16 @@ public sealed class Transport : IDisposable
         string? detail = null;
         string? type = null;
         LegalProblemLinks? legal = null;
+        IReadOnlyList<FieldError>? errors = null;
         if (!string.IsNullOrWhiteSpace(rawBody))
         {
-            ParseProblemBody(rawBody, ref code, ref title, ref detail, ref type, ref requestId, ref legal);
+            ParseProblemBody(rawBody, ref code, ref title, ref detail, ref type, ref requestId, ref legal, ref errors);
         }
 
         var retryAfter = RetryAfterDelay(response.Headers.RetryAfter);
         var rateLimit = RateLimit.FromHeaders(response.Headers);
 
-        throw ActosExceptionFactory.Create(code, status, title, detail, type, requestId, rawBody, retryAfter, rateLimit, legal: legal);
+        throw ActosExceptionFactory.Create(code, status, title, detail, type, requestId, rawBody, retryAfter, rateLimit, legal: legal, errors: errors);
     }
 
     private static void ParseProblemBody(
@@ -331,7 +332,8 @@ public sealed class Transport : IDisposable
         ref string? detail,
         ref string? type,
         ref string? requestId,
-        ref LegalProblemLinks? legal)
+        ref LegalProblemLinks? legal,
+        ref IReadOnlyList<FieldError>? errors)
     {
         try
         {
@@ -378,6 +380,18 @@ public sealed class Transport : IDisposable
                 catch (JsonException)
                 {
                     // Ignore malformed optional legal metadata.
+                }
+            }
+
+            if (root.TryGetProperty("errors", out var errorsEl) && errorsEl.ValueKind == JsonValueKind.Array)
+            {
+                try
+                {
+                    errors = JsonSerializer.Deserialize<List<FieldError>>(errorsEl.GetRawText(), Json.Wire);
+                }
+                catch (JsonException)
+                {
+                    // Ignore malformed optional field errors.
                 }
             }
         }

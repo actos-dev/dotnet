@@ -88,24 +88,53 @@ public sealed class PostsResource
     /// <paramref name="tags"/> is tri-state: <see cref="Patch{T}.None"/> to leave untouched,
     /// <see cref="Patch{T}.Set"/> to assign. Passing an empty array for <paramref name="tags"/>
     /// sends <c>[]</c> and clears the post's tags; omitting it keeps the existing tags.
+    /// Existing attachments omitted from <paramref name="removeAttachmentIds"/> are kept.
+    /// When <paramref name="files"/> is given the request goes out as <c>multipart/form-data</c>
+    /// (a <c>payload</c> JSON part, <c>{}</c> when only adding images, plus repeated <c>files</c>
+    /// parts); new images are appended after any remaining attachments up to
+    /// <see cref="MultipartRequest.MaxFiles"/> total.
     /// </summary>
-    public Task<ContentSummary> UpdateAsync(
+    /// <param name="id">Post id (<c>c_...</c>).</param>
+    /// <param name="title">Optional new title.</param>
+    /// <param name="body">Optional new body.</param>
+    /// <param name="tags">Optional replacement tag list.</param>
+    /// <param name="removeAttachmentIds">Optional attachment ids (<c>f_...</c>) to remove.</param>
+    /// <param name="files">Optional images to append (at most <see cref="MultipartRequest.MaxFiles"/> total after edit).</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public async Task<ContentSummary> UpdateAsync(
         string id,
         Patch<string> title = default,
         Patch<string> body = default,
         Patch<IReadOnlyList<string>> tags = default,
+        IReadOnlyCollection<string>? removeAttachmentIds = null,
+        IReadOnlyCollection<FileUpload>? files = null,
         CancellationToken cancellationToken = default)
     {
         var patchBody = RequestBody.New()
             .Set("title", title)
             .Set("body", body)
             .Set("tags", tags);
-        return _transport.RequestAsync<ContentSummary>(
+        if (removeAttachmentIds is { Count: > 0 })
+        {
+            patchBody.Set("remove_attachment_ids", removeAttachmentIds);
+        }
+
+        if (files is not { Count: > 0 })
+        {
+            return await _transport.RequestAsync<ContentSummary>(
+                HttpMethod.Patch,
+                $"/posts/{id}",
+                query: null,
+                body: patchBody,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        using var form = MultipartRequest.BuildPayloadWithFiles(patchBody, files);
+        return await _transport.RequestAsync<ContentSummary>(
             HttpMethod.Patch,
             $"/posts/{id}",
-            query: null,
-            body: patchBody,
-            cancellationToken: cancellationToken);
+            form,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

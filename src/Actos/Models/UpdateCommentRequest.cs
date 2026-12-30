@@ -11,5 +11,6 @@ using System.Text.Json.Serialization;
 namespace Actos.Models;
 
 public sealed record UpdateCommentRequest(
-    [property: System.Text.Json.Serialization.JsonPropertyName("body")] string Body
+    [property: System.Text.Json.Serialization.JsonPropertyName("body")] string? Body = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("remove_attachment_ids")] IReadOnlyList<string>? RemoveAttachmentIds = null
 );

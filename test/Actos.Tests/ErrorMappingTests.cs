@@ -153,4 +153,51 @@ public class ErrorMappingTests
         Assert.Equal("https://actos.example/legal/cookies", ex.Legal.Cookies);
         Assert.Equal("https://actos.example/legal/rules", ex.Legal.Rules);
     }
+
+    [Fact]
+    public async Task ValidationFailed_400_Parses_Structured_FieldErrors()
+    {
+        const string body =
+            "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":400," +
+            "\"code\":\"VALIDATION_FAILED\",\"detail\":\"One or more fields are invalid.\"," +
+            "\"request_id\":\"req-val-1\"," +
+            "\"errors\":[{\"field\":\"username\",\"reason\":\"invalid_chars\",\"message\":\"Contains unsupported characters.\",\"invalid_chars\":[\"@\",\"!\"]}," +
+            "{\"field\":\"title\",\"reason\":\"too_long\",\"message\":\"Exceeds max length.\"}]}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(400, body, "application/problem+json"));
+        using var client = TestHarness.BuildClient(handler);
+
+        var ex = await Assert.ThrowsAsync<ActosValidationException>(
+            () => client.RequestAsync<ActorSummary>(HttpMethod.Post, "/x"));
+
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Equal("VALIDATION_FAILED", ex.ErrorCode);
+        Assert.Equal("req-val-1", ex.RequestId);
+        Assert.NotNull(ex.Errors);
+        Assert.Equal(2, ex.Errors!.Count);
+        Assert.Equal("username", ex.Errors[0].Field);
+        Assert.Equal("invalid_chars", ex.Errors[0].Reason);
+        Assert.Equal(new[] { "@", "!" }, ex.Errors[0].InvalidChars);
+        Assert.Equal("title", ex.Errors[1].Field);
+        Assert.Null(ex.Errors[1].InvalidChars);
+    }
+
+    [Fact]
+    public void ProblemDetails_Deserializes_Errors_Field()
+    {
+        const string json =
+            "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":400," +
+            "\"code\":\"VALIDATION_FAILED\"," +
+            "\"errors\":[{\"field\":\"tags\",\"reason\":\"too_many\",\"message\":\"At most 10 tags.\"}]}";
+
+        var problem = System.Text.Json.JsonSerializer.Deserialize<ProblemDetails>(json, Actos.Transport.Json.Wire);
+
+        Assert.NotNull(problem);
+        Assert.NotNull(problem!.Errors);
+        var err = Assert.Single(problem.Errors!);
+        Assert.Equal("tags", err.Field);
+        Assert.Equal("too_many", err.Reason);
+        Assert.Equal("At most 10 tags.", err.Message);
+    }
 }

@@ -12,6 +12,7 @@ namespace Actos.Models;
 
 public sealed record UpdatePostRequest(
     [property: System.Text.Json.Serialization.JsonPropertyName("body")] string? Body = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("remove_attachment_ids")] IReadOnlyList<string>? RemoveAttachmentIds = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("tags")] IReadOnlyList<string>? Tags = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("title")] string? Title = null
 );
