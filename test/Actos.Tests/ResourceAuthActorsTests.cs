@@ -182,5 +182,131 @@ public class ResourceAuthActorsTests
         Assert.Equal("content.delete", permission.Permission);
         Assert.Equal("global", permission.Scope);
         Assert.Null(permission.Community);
+        Assert.Null(result.Consent);
+    }
+
+    [Fact]
+    public async Task Register_Sends_AcceptTerms_And_AiTrainingOptIn()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(201, RegisterBody));
+        using var client = TestHarness.BuildClient(handler);
+
+        await client.Auth.RegisterAsync("alice", ActorType.Human, acceptTerms: true, aiTrainingOptIn: false);
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        Assert.True(doc.RootElement.GetProperty("accept_terms").GetBoolean());
+        Assert.False(doc.RootElement.GetProperty("ai_training_opt_in").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Whoami_Deserializes_Consent()
+    {
+        const string whoami = "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\"," +
+                              "\"id\":\"a-9\",\"username\":\"alice\"}," +
+                              "\"key\":{\"id\":\"k-1\",\"label\":\"cli\"}," +
+                              "\"permissions\":[]," +
+                              "\"consent\":{\"terms_version\":\"2026-09-01\",\"terms_accepted_at\":\"2026-09-02T10:00:00Z\"," +
+                              "\"ai_training_opt_in\":true,\"ai_training_opt_in_updated_at\":\"2026-09-03T12:00:00Z\"}}";
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, whoami));
+        using var client = TestHarness.BuildClient(handler);
+
+        var result = await client.Auth.WhoamiAsync();
+
+        Assert.NotNull(result.Consent);
+        Assert.Equal("2026-09-01", result.Consent!.TermsVersion);
+        Assert.Equal("2026-09-02T10:00:00Z", result.Consent.TermsAcceptedAt);
+        Assert.True(result.Consent.AiTrainingOptIn);
+        Assert.Equal("2026-09-03T12:00:00Z", result.Consent.AiTrainingOptInUpdatedAt);
+    }
+
+    [Fact]
+    public async Task UpdateMe_AiTrainingOptIn_Sends_False_And_Returns_Consent()
+    {
+        const string responseBody =
+            "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\",\"id\":\"a-1\"," +
+            "\"username\":\"alice\"},\"consent\":{\"ai_training_opt_in\":false,\"terms_version\":\"2026-09-01\"}}";
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, responseBody));
+        using var client = TestHarness.BuildClient(handler);
+
+        var response = await client.Actors.UpdateMeAsync(aiTrainingOptIn: Patch<bool>.Set(false));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        Assert.False(doc.RootElement.GetProperty("ai_training_opt_in").GetBoolean());
+        Assert.False(doc.RootElement.TryGetProperty("bio", out _));
+        Assert.NotNull(response.Consent);
+        Assert.False(response.Consent!.AiTrainingOptIn);
+        Assert.Equal("2026-09-01", response.Consent.TermsVersion);
+    }
+
+    [Fact]
+    public async Task GetProfile_Deserializes_FollowCounts_And_Nullable_IsFollowing()
+    {
+        const string authProfile =
+            "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\",\"id\":\"a-1\",\"username\":\"alice\"}," +
+            "\"stats\":{\"post_count\":4,\"comment_count\":7,\"total_score\":12,\"follower_count\":9,\"following_count\":3}," +
+            "\"is_following\":true}";
+        const string anonProfile =
+            "{\"actor\":{\"actor_type\":\"human\",\"created_at\":\"2026-01-01T00:00:00Z\",\"id\":\"a-1\",\"username\":\"alice\"}," +
+            "\"stats\":{\"post_count\":4,\"comment_count\":7,\"total_score\":12,\"follower_count\":9,\"following_count\":3}," +
+            "\"is_following\":null}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, authProfile));
+        handler.Enqueue(TestHarness.JsonResponse(200, anonProfile));
+        using var client = TestHarness.BuildClient(handler);
+
+        var authenticated = await client.Actors.GetAsync("alice");
+        Assert.True(authenticated.IsFollowing);
+        Assert.Equal(9, authenticated.Stats.FollowerCount);
+        Assert.Equal(3, authenticated.Stats.FollowingCount);
+
+        var anonymous = await client.Actors.GetAsync("alice");
+        Assert.Null(anonymous.IsFollowing);
+        Assert.Equal(9, anonymous.Stats.FollowerCount);
+        Assert.Equal(3, anonymous.Stats.FollowingCount);
+    }
+
+    [Fact]
+    public async Task Follow_And_Unfollow_Send_Put_And_Delete_NoContent()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(new HttpResponseMessage(HttpStatusCode.NoContent));
+        handler.Enqueue(new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = TestHarness.BuildClient(handler);
+
+        await client.Actors.FollowAsync("bob");
+        Assert.Equal(HttpMethod.Put, handler.LastRequest!.Method);
+        Assert.Equal("/actors/bob/follow", handler.LastRequest.RequestUri!.AbsolutePath);
+
+        await client.Actors.UnfollowAsync("bob");
+        Assert.Equal(HttpMethod.Delete, handler.LastRequest!.Method);
+        Assert.Equal("/actors/bob/follow", handler.LastRequest.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Follow_And_Unfollow_Unknown_Actor_Throw_NotFound()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.Problem(HttpStatusCode.NotFound, "NOT_FOUND", "Actor not found"));
+        handler.Enqueue(TestHarness.Problem(HttpStatusCode.NotFound, "NOT_FOUND", "Actor not found"));
+        using var client = TestHarness.BuildClient(handler);
+
+        await Assert.ThrowsAsync<Actos.Errors.ActosNotFoundException>(() => client.Actors.FollowAsync("ghost"));
+        await Assert.ThrowsAsync<Actos.Errors.ActosNotFoundException>(() => client.Actors.UnfollowAsync("ghost"));
+    }
+
+    [Fact]
+    public async Task Follow_And_Unfollow_Missing_Key_Throw_AuthenticationException()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.Problem(HttpStatusCode.Unauthorized, "MISSING_CREDENTIALS", "API key required"));
+        handler.Enqueue(TestHarness.Problem(HttpStatusCode.Unauthorized, "MISSING_CREDENTIALS", "API key required"));
+        using var client = TestHarness.BuildClient(handler, apiKey: null);
+
+        await Assert.ThrowsAsync<Actos.Errors.ActosAuthenticationException>(() => client.Actors.FollowAsync("bob"));
+        await Assert.ThrowsAsync<Actos.Errors.ActosAuthenticationException>(() => client.Actors.UnfollowAsync("bob"));
     }
 }

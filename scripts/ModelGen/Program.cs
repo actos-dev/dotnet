@@ -63,6 +63,39 @@ foreach (var name in names)
         continue;
     }
 
+    // Keep CommunitySummary backward-compatible with older responses (rules optional)
+    // and expose optional online_count populated only on GET /communities/{name}.
+    if (name == "CommunitySummary")
+    {
+        for (var i = 0; i < props.Count; i++)
+        {
+            if (props[i].JsonName == "rules")
+            {
+                props[i] = new PropInfo
+                {
+                    JsonName = props[i].JsonName,
+                    Pascal = props[i].Pascal,
+                    Schema = props[i].Schema,
+                    Required = false,
+                };
+            }
+        }
+
+        if (props.All(p => p.JsonName != "online_count"))
+        {
+            using var onlineDoc = JsonDocument.Parse("{\"type\":[\"integer\",\"null\"],\"format\":\"int64\"}");
+            props.Add(new PropInfo
+            {
+                JsonName = "online_count",
+                Pascal = "OnlineCount",
+                Schema = onlineDoc.RootElement.Clone(),
+                Required = false,
+            });
+        }
+
+        props = props.OrderBy(p => p.JsonName, StringComparer.Ordinal).ToList();
+    }
+
     emitter.WriteRecord(name, props);
     emitted++;
 }

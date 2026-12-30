@@ -31,5 +31,7 @@ public sealed record CommentNodeResponse(
     [property: System.Text.Json.Serialization.JsonPropertyName("community")] CommunityRefSummary? Community = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("cross_post")] CrossPostPreviewSummary? CrossPost = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("edited_at")] string? EditedAt = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("impression_count")] long? ImpressionCount = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("open_count")] long? OpenCount = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("title")] string? Title = null
 );

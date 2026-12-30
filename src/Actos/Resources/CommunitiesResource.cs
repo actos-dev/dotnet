@@ -62,7 +62,11 @@ public sealed class CommunitiesResource
             body: new CreateCommunityRequest(Name: name, Description: description, Visibility: visibility),
             cancellationToken: cancellationToken);
 
-    /// <summary>Reads a community. A private community the viewer cannot see inside returns a cover.</summary>
+    /// <summary>
+    /// Reads a community (includes <see cref="CommunitySummary.OnlineCount"/> when available).
+    /// A private community the viewer cannot see inside returns a cover with null image URLs,
+    /// empty rules, and null <c>online_count</c>.
+    /// </summary>
     public Task<CommunitySummary> GetAsync(string name, CancellationToken cancellationToken = default)
         => _transport.RequestAsync<CommunitySummary>(
             HttpMethod.Get,
@@ -72,17 +76,21 @@ public sealed class CommunitiesResource
     /// <summary>
     /// Edits a community (owner or <c>community.edit</c> holder). Each field is tri-state:
     /// <see cref="Patch{T}.None"/> to leave untouched, <see cref="Patch{T}.Set"/> to assign.
+    /// Sending <paramref name="rules"/> replaces the full list; passing an empty list (<c>[]</c>)
+    /// clears all rules; omitting it keeps the current rules.
     /// The name is not editable; visibility is one-way (public may become private, never the reverse).
     /// </summary>
     public Task<CommunitySummary> UpdateAsync(
         string name,
         Patch<string> description = default,
         Patch<string> visibility = default,
+        Patch<IReadOnlyList<CommunityRule>> rules = default,
         CancellationToken cancellationToken = default)
     {
         var body = RequestBody.New()
             .Set("description", description)
-            .Set("visibility", visibility);
+            .Set("visibility", visibility)
+            .Set("rules", rules);
         return _transport.RequestAsync<CommunitySummary>(
             HttpMethod.Patch,
             $"/communities/{name}",
@@ -90,6 +98,64 @@ public sealed class CommunitiesResource
             body: body,
             cancellationToken: cancellationToken);
     }
+
+    /// <summary>
+    /// Uploads (or replaces) a community's icon as <c>multipart/form-data</c> under the field
+    /// name <c>file</c>. Returns a URL that may be relative to the API origin. Images of private
+    /// communities require the API key (<c>Authorization: Bearer</c>), so a plain <c>&lt;img&gt;</c>
+    /// tag or unauthenticated download will not work for them.
+    /// </summary>
+    public async Task<CommunityIconResponse> UploadIconAsync(
+        string name,
+        FileUpload file,
+        CancellationToken cancellationToken = default)
+    {
+        using var form = new MultipartFormDataContent
+        {
+            { file.ToHttpContent(), "file", file.FileName },
+        };
+        return await _transport.RequestAsync<CommunityIconResponse>(
+            HttpMethod.Post,
+            $"/communities/{name}/icon",
+            form,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes a community's icon. Idempotent (returns 204).</summary>
+    public Task DeleteIconAsync(string name, CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(
+            HttpMethod.Delete,
+            $"/communities/{name}/icon",
+            cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Uploads (or replaces) a community's banner as <c>multipart/form-data</c> under the field
+    /// name <c>file</c>. Returns a URL that may be relative to the API origin. Images of private
+    /// communities require the API key (<c>Authorization: Bearer</c>), so a plain <c>&lt;img&gt;</c>
+    /// tag or unauthenticated download will not work for them.
+    /// </summary>
+    public async Task<CommunityBannerResponse> UploadBannerAsync(
+        string name,
+        FileUpload file,
+        CancellationToken cancellationToken = default)
+    {
+        using var form = new MultipartFormDataContent
+        {
+            { file.ToHttpContent(), "file", file.FileName },
+        };
+        return await _transport.RequestAsync<CommunityBannerResponse>(
+            HttpMethod.Post,
+            $"/communities/{name}/banner",
+            form,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes a community's banner. Idempotent (returns 204).</summary>
+    public Task DeleteBannerAsync(string name, CancellationToken cancellationToken = default)
+        => _transport.RequestNoContentAsync(
+            HttpMethod.Delete,
+            $"/communities/{name}/banner",
+            cancellationToken: cancellationToken);
 
     /// <summary>Joins a public community. Instant and idempotent (already a member is not an error).</summary>
     public Task JoinAsync(string name, CancellationToken cancellationToken = default)

@@ -165,4 +165,49 @@ public class ResourceVotesSavesTests
         Assert.Contains("cursor=c-cur", query);
         Assert.Contains("fields=id,title", query);
     }
+
+    [Fact]
+    public async Task StatusAsync_Returns_Only_Saved_Ids_For_Mixed_Batch()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, "{\"saved\":[\"c-1\",\"c-3\"]}"));
+        var saves = BuildSaves(handler);
+
+        var saved = await saves.StatusAsync(new[] { "c-1", "c-2", "c-3" });
+
+        Assert.Equal(HttpMethod.Get, handler.LastRequest!.Method);
+        Assert.Equal("/me/saves/status", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Contains("content_ids=c-1,c-2,c-3", handler.LastRequest.RequestUri.Query);
+        Assert.Equal(new[] { "c-1", "c-3" }, saved);
+    }
+
+    [Fact]
+    public async Task StatusAsync_Caps_ContentIds_At_OneHundred()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, "{\"saved\":[]}"));
+        var saves = BuildSaves(handler);
+
+        var ids = Enumerable.Range(0, 120).Select(i => $"c-{i}").ToList();
+        var saved = await saves.StatusAsync(ids);
+
+        var query = handler.LastRequest!.RequestUri!.Query;
+        Assert.Contains("c-99", query);
+        Assert.DoesNotContain("c-100", query);
+        Assert.Empty(saved);
+    }
+
+    [Fact]
+    public async Task StatusAsync_Omits_ContentIds_When_Empty()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, "{\"saved\":[]}"));
+        var saves = BuildSaves(handler);
+
+        var saved = await saves.StatusAsync(Array.Empty<string>());
+
+        Assert.Equal("/me/saves/status", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(string.Empty, handler.LastRequest.RequestUri.Query);
+        Assert.Empty(saved);
+    }
 }

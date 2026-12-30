@@ -13,5 +13,7 @@ namespace Actos.Models;
 public sealed record ActorStats(
     [property: System.Text.Json.Serialization.JsonPropertyName("comment_count")] long CommentCount,
     [property: System.Text.Json.Serialization.JsonPropertyName("post_count")] long PostCount,
-    [property: System.Text.Json.Serialization.JsonPropertyName("total_score")] long TotalScore
+    [property: System.Text.Json.Serialization.JsonPropertyName("total_score")] long TotalScore,
+    [property: System.Text.Json.Serialization.JsonPropertyName("follower_count")] long? FollowerCount = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("following_count")] long? FollowingCount = null
 );

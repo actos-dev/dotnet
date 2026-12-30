@@ -26,6 +26,7 @@ public sealed class ActosClient : IDisposable
     private ReportsResource? _reports;
     private AdminResource? _admin;
     private CommunitiesResource? _communities;
+    private LegalResource? _legal;
     private MetaResource? _meta;
 
     /// <summary>Authentication endpoints (register, keys, recovery).</summary>
@@ -66,6 +67,9 @@ public sealed class ActosClient : IDisposable
 
     /// <summary>Communities, membership, invitations and applications.</summary>
     public CommunitiesResource Communities => _communities ??= new CommunitiesResource(_transport);
+
+    /// <summary>Published legal documents and current terms version.</summary>
+    public LegalResource Legal => _legal ??= new LegalResource(_transport);
 
     /// <summary>Health/readiness/version introspection.</summary>
     public MetaResource Meta => _meta ??= new MetaResource(_transport);

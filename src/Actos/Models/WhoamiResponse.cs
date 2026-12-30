@@ -13,5 +13,6 @@ namespace Actos.Models;
 public sealed record WhoamiResponse(
     [property: System.Text.Json.Serialization.JsonPropertyName("actor")] ActorSummary Actor,
     [property: System.Text.Json.Serialization.JsonPropertyName("key")] ApiKeySummary Key,
-    [property: System.Text.Json.Serialization.JsonPropertyName("permissions")] IReadOnlyList<PermissionSummary> Permissions
+    [property: System.Text.Json.Serialization.JsonPropertyName("permissions")] IReadOnlyList<PermissionSummary> Permissions,
+    [property: System.Text.Json.Serialization.JsonPropertyName("consent")] ConsentSummary? Consent = null
 );

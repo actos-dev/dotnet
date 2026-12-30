@@ -319,4 +319,130 @@ public class ResourceCommunitiesTests
         Assert.Equal("/communities/rust/applications/p_2/reject", handler.LastRequest!.RequestUri!.AbsolutePath);
         Assert.Equal(HttpMethod.Post, handler.LastRequest.Method);
     }
+
+    [Fact]
+    public async Task Get_Deserializes_Icon_Banner_Rules_And_OnlineCount_Including_Null_And_Absent()
+    {
+        const string fullJson =
+            "{\"id\":\"m_1\",\"name\":\"rust\",\"description\":\"A community\",\"visibility\":\"public\"," +
+            "\"owner\":" + ActorJson + ",\"member_count\":3,\"post_count\":2,\"is_member\":true," +
+            "\"icon_url\":\"/communities/rust/icon?v=1\",\"banner_url\":\"/communities/rust/banner?v=2\"," +
+            "\"rules\":[{\"title\":\"Be kind\",\"description\":\"Respect others\"},{\"title\":\"No spam\",\"description\":null}]," +
+            "\"online_count\":12,\"created_at\":\"2026-01-01T00:00:00Z\",\"updated_at\":\"2026-01-01T00:00:00Z\"}";
+
+        const string nullsJson =
+            "{\"id\":\"m_1\",\"name\":\"rust\",\"description\":\"A community\",\"visibility\":\"private\"," +
+            "\"owner\":" + ActorJson + ",\"member_count\":0,\"post_count\":0,\"is_member\":false," +
+            "\"icon_url\":null,\"banner_url\":null,\"rules\":[],\"online_count\":null," +
+            "\"created_at\":\"2026-01-01T00:00:00Z\",\"updated_at\":\"2026-01-01T00:00:00Z\"}";
+
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, fullJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, nullsJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, CommunityJson));
+        var communities = BuildCommunities(handler);
+
+        var full = await communities.GetAsync("rust");
+        Assert.Equal("/communities/rust/icon?v=1", full.IconUrl);
+        Assert.Equal("/communities/rust/banner?v=2", full.BannerUrl);
+        Assert.Equal(12, full.OnlineCount);
+        Assert.NotNull(full.Rules);
+        Assert.Equal(2, full.Rules!.Count);
+        Assert.Equal("Be kind", full.Rules[0].Title);
+        Assert.Equal("Respect others", full.Rules[0].Description);
+        Assert.Equal("No spam", full.Rules[1].Title);
+        Assert.Null(full.Rules[1].Description);
+
+        var nulls = await communities.GetAsync("rust");
+        Assert.Null(nulls.IconUrl);
+        Assert.Null(nulls.BannerUrl);
+        Assert.Null(nulls.OnlineCount);
+        Assert.NotNull(nulls.Rules);
+        Assert.Empty(nulls.Rules!);
+
+        var absent = await communities.GetAsync("rust");
+        Assert.Null(absent.IconUrl);
+        Assert.Null(absent.BannerUrl);
+        Assert.Null(absent.OnlineCount);
+        Assert.Null(absent.Rules);
+    }
+
+    [Fact]
+    public async Task Update_Rules_Handles_Omitted_Empty_And_Filled()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(200, CommunityJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, CommunityJson));
+        handler.Enqueue(TestHarness.JsonResponse(200, CommunityJson));
+        var communities = BuildCommunities(handler);
+
+        // Omitted rules.
+        await communities.UpdateAsync("rust", description: Patch<string>.Set("Updated"));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            Assert.False(doc.RootElement.TryGetProperty("rules", out _));
+        }
+
+        // Empty array clears all rules.
+        await communities.UpdateAsync("rust", rules: Patch<IReadOnlyList<CommunityRule>>.Set(Array.Empty<CommunityRule>()));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            var rulesEl = doc.RootElement.GetProperty("rules");
+            Assert.Equal(JsonValueKind.Array, rulesEl.ValueKind);
+            Assert.Equal(0, rulesEl.GetArrayLength());
+        }
+
+        // Filled list replaces rules in order.
+        var rules = new[]
+        {
+            new CommunityRule("Stay on topic", "Posts must be about Rust"),
+            new CommunityRule("No spam"),
+        };
+        await communities.UpdateAsync("rust", rules: Patch<IReadOnlyList<CommunityRule>>.Set(rules));
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody!))
+        {
+            var rulesEl = doc.RootElement.GetProperty("rules");
+            Assert.Equal(2, rulesEl.GetArrayLength());
+            Assert.Equal("Stay on topic", rulesEl[0].GetProperty("title").GetString());
+            Assert.Equal("Posts must be about Rust", rulesEl[0].GetProperty("description").GetString());
+            Assert.Equal("No spam", rulesEl[1].GetProperty("title").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Upload_And_Delete_Icon_And_Banner()
+    {
+        var handler = new ScriptedHttpMessageHandler();
+        handler.Enqueue(TestHarness.JsonResponse(201, "{\"icon_url\":\"/communities/rust/icon?v=1\"}"));
+        handler.Enqueue(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NoContent));
+        handler.Enqueue(TestHarness.JsonResponse(201, "{\"banner_url\":\"/communities/rust/banner?v=1\"}"));
+        handler.Enqueue(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NoContent));
+        var communities = BuildCommunities(handler);
+
+        var icon = await communities.UploadIconAsync(
+            "rust",
+            FileUpload.FromBytes(System.Text.Encoding.UTF8.GetBytes("icon-bytes"), "icon.png", "image/png"));
+        Assert.Equal("/communities/rust/icon?v=1", icon.IconUrl);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("/communities/rust/icon", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Contains("name=file", handler.LastRequestBody!);
+        Assert.Contains("filename=icon.png", handler.LastRequestBody!);
+
+        await communities.DeleteIconAsync("rust");
+        Assert.Equal(HttpMethod.Delete, handler.LastRequest!.Method);
+        Assert.Equal("/communities/rust/icon", handler.LastRequest.RequestUri!.AbsolutePath);
+
+        var banner = await communities.UploadBannerAsync(
+            "rust",
+            FileUpload.FromBytes(System.Text.Encoding.UTF8.GetBytes("banner-bytes"), "banner.png", "image/png"));
+        Assert.Equal("/communities/rust/banner?v=1", banner.BannerUrl);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("/communities/rust/banner", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Contains("name=file", handler.LastRequestBody!);
+        Assert.Contains("filename=banner.png", handler.LastRequestBody!);
+
+        await communities.DeleteBannerAsync("rust");
+        Assert.Equal(HttpMethod.Delete, handler.LastRequest!.Method);
+        Assert.Equal("/communities/rust/banner", handler.LastRequest.RequestUri!.AbsolutePath);
+    }
 }

@@ -12,5 +12,6 @@ namespace Actos.Models;
 
 public sealed record UpdateCommunityRequest(
     [property: System.Text.Json.Serialization.JsonPropertyName("description")] string? Description = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("rules")] IReadOnlyList<CommunityRule>? Rules = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("visibility")] string? Visibility = null
 );

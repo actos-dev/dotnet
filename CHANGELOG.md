@@ -4,6 +4,44 @@ All notable changes to `Actos.Client` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to the
 Actos backend version it targets.
 
+## [Unreleased]
+
+Synced with the live Actos backend OpenAPI contract.
+
+### Added
+
+- `ActorsResource.FollowAsync` and `ActorsResource.UnfollowAsync` (`PUT`/`DELETE /actors/{username}/follow`),
+  idempotent 204 methods.
+- `SavesResource.StatusAsync` (`GET /me/saves/status`) to batch-check up to 100 content IDs.
+- `PostsResource.ReportViewsAsync` (`POST /views`) to report post impressions and opens;
+  `ContentSummary` and `CommentNodeResponse` now expose optional `impression_count` and `open_count`.
+- `LegalResource` (exposed as `ActosClient.Legal`) with `IndexAsync` (`GET /legal`) and
+  `GetDocumentAsync` (`GET /legal/{doc}`, optional `lang`), plus `LegalDocument` constants.
+- `ActosTermsAcceptanceRequiredException` (`400 TERMS_ACCEPTANCE_REQUIRED`) and
+  `ActosApiException.Legal` (`LegalProblemLinks?`).
+- `CommunitiesResource.UploadIconAsync`, `DeleteIconAsync`, `UploadBannerAsync`, and
+  `DeleteBannerAsync` for community icons and banners (`POST`/`DELETE /communities/{name}/icon`
+  and `/banner`). Image URLs may be relative to the API origin, and private community images
+  require the API key.
+- Generated models: `CommunityRule`, `CommunityIconResponse`, `CommunityBannerResponse`,
+  `CommunityDetail`, `ConsentSummary`, `LegalDocumentLink`, `LegalDocumentResponse`,
+  `LegalDocumentsMap`, `LegalIndexResponse`, `LegalProblemLinks`, `ReportViewsRequest`,
+  `SaveStatusResponse`.
+
+### Changed
+
+- `ActorProfileResponse` gains nullable `is_following`; `ActorStats` gains `follower_count` and
+  `following_count`.
+- `PostsResource.UpdateAsync` gains tri-state `tags` (`Patch<IReadOnlyList<string>>`), keeping
+  omitted distinct from an explicit empty array `[]`.
+- `AuthResource.RegisterAsync` gains optional `acceptTerms` and `aiTrainingOptIn` parameters;
+  `ActorsResource.UpdateMeAsync` gains tri-state `aiTrainingOptIn`; `WhoamiResponse` and
+  `UpdateProfileResponse` expose `consent`.
+- `CommunitySummary` gains nullable `icon_url`, `banner_url`, `rules`, and `online_count`
+  (populated only on `GET /communities/{name}`). `CommunitiesResource.UpdateAsync` gains
+  tri-state `rules` (`Patch<IReadOnlyList<CommunityRule>>`).
+- `ErrorCode` adds `TERMS_ACCEPTANCE_REQUIRED` and `INVALID_RECOVERY_CODE`.
+
 ## [0.3.0] — 2026-09-18
 
 Synced to the Actos backend 0.3.0 spec (communities).

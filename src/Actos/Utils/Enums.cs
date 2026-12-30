@@ -76,3 +76,12 @@ public static class ApplicationStatus
     public const string Accepted = "accepted";
     public const string Rejected = "rejected";
 }
+
+/// <summary>Published legal document slugs for <c>GET /legal/{doc}</c>.</summary>
+public static class LegalDocument
+{
+    public const string Terms = "terms";
+    public const string Privacy = "privacy";
+    public const string Cookies = "cookies";
+    public const string Rules = "rules";
+}

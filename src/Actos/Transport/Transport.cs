@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Actos.Errors;
+using Actos.Models;
 
 namespace Actos.Transport;
 
@@ -311,18 +312,26 @@ public sealed class Transport : IDisposable
         var title = string.Empty;
         string? detail = null;
         string? type = null;
+        LegalProblemLinks? legal = null;
         if (!string.IsNullOrWhiteSpace(rawBody))
         {
-            ParseProblemBody(rawBody, ref code, ref title, ref detail, ref type, ref requestId);
+            ParseProblemBody(rawBody, ref code, ref title, ref detail, ref type, ref requestId, ref legal);
         }
 
         var retryAfter = RetryAfterDelay(response.Headers.RetryAfter);
         var rateLimit = RateLimit.FromHeaders(response.Headers);
 
-        throw ActosExceptionFactory.Create(code, status, title, detail, type, requestId, rawBody, retryAfter, rateLimit);
+        throw ActosExceptionFactory.Create(code, status, title, detail, type, requestId, rawBody, retryAfter, rateLimit, legal: legal);
     }
 
-    private static void ParseProblemBody(string rawBody, ref string code, ref string title, ref string? detail, ref string? type, ref string? requestId)
+    private static void ParseProblemBody(
+        string rawBody,
+        ref string code,
+        ref string title,
+        ref string? detail,
+        ref string? type,
+        ref string? requestId,
+        ref LegalProblemLinks? legal)
     {
         try
         {
@@ -358,6 +367,18 @@ public sealed class Transport : IDisposable
                 requestIdEl.ValueKind == JsonValueKind.String)
             {
                 requestId = requestIdEl.GetString();
+            }
+
+            if (root.TryGetProperty("legal", out var legalEl) && legalEl.ValueKind == JsonValueKind.Object)
+            {
+                try
+                {
+                    legal = JsonSerializer.Deserialize<LegalProblemLinks>(legalEl.GetRawText(), Json.Wire);
+                }
+                catch (JsonException)
+                {
+                    // Ignore malformed optional legal metadata.
+                }
             }
         }
         catch (JsonException)

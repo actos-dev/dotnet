@@ -13,8 +13,10 @@ namespace Actos.Models;
 public static class ErrorCode
 {
     public const string VALIDATIONFAILED = "VALIDATION_FAILED";
+    public const string TERMSACCEPTANCEREQUIRED = "TERMS_ACCEPTANCE_REQUIRED";
     public const string MISSINGCREDENTIALS = "MISSING_CREDENTIALS";
     public const string INVALIDKEY = "INVALID_KEY";
+    public const string INVALIDRECOVERYCODE = "INVALID_RECOVERY_CODE";
     public const string FORBIDDEN = "FORBIDDEN";
     public const string BANNED = "BANNED";
     public const string NOTFOUND = "NOT_FOUND";

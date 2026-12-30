@@ -45,4 +45,23 @@ public sealed class SavesResource
             .ContinueWith(
                 t => new Page<ContentSummary>(t.Result.Saves, t.Result.NextCursor),
                 cancellationToken);
+
+    /// <summary>
+    /// Checks which of the given content ids the caller has saved and can still see.
+    /// Ids are sent comma-joined as <c>?content_ids=a,b,c</c>; at most 100 ids are sent.
+    /// </summary>
+    /// <param name="contentIds">The content ids to check (at most 100 are sent).</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    public async Task<IReadOnlyList<string>> StatusAsync(
+        IEnumerable<string> contentIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = contentIds.Take(100).ToList();
+        var response = await _transport.RequestAsync<SaveStatusResponse>(
+            HttpMethod.Get,
+            "/me/saves/status",
+            QueryParams.Build(("content_ids", ids.Count > 0 ? string.Join(',', ids) : null)),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Saved;
+    }
 }

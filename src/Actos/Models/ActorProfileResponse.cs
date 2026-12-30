@@ -12,5 +12,6 @@ namespace Actos.Models;
 
 public sealed record ActorProfileResponse(
     [property: System.Text.Json.Serialization.JsonPropertyName("actor")] ActorSummary Actor,
-    [property: System.Text.Json.Serialization.JsonPropertyName("stats")] ActorStats Stats
+    [property: System.Text.Json.Serialization.JsonPropertyName("stats")] ActorStats Stats,
+    [property: System.Text.Json.Serialization.JsonPropertyName("is_following")] bool? IsFollowing = null
 );

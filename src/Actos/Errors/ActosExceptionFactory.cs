@@ -1,3 +1,5 @@
+using Actos.Models;
+
 namespace Actos.Errors;
 
 /// <summary>
@@ -18,6 +20,7 @@ public static class ActosExceptionFactory
     /// <param name="retryAfter">Duration to wait before retrying (429 only), if any.</param>
     /// <param name="rateLimit">Rate-limit state observed on the response (429 only), if any.</param>
     /// <param name="innerException">The cause of this error, if any.</param>
+    /// <param name="legal">Legal document links from the problem body, if any.</param>
     public static ActosApiException Create(
         string code,
         int statusCode,
@@ -28,13 +31,16 @@ public static class ActosExceptionFactory
         string? rawBody,
         TimeSpan? retryAfter = null,
         Transport.RateLimit? rateLimit = null,
-        Exception? innerException = null)
+        Exception? innerException = null,
+        LegalProblemLinks? legal = null)
     {
         title ??= code;
         switch (code)
         {
             case "VALIDATION_FAILED":
                 return new ActosValidationException(detail, title, type, requestId, rawBody, innerException);
+            case "TERMS_ACCEPTANCE_REQUIRED":
+                return new ActosTermsAcceptanceRequiredException(detail, title, type, requestId, rawBody, legal, innerException);
             case "INVALID_CURSOR":
                 return new ActosInvalidCursorException(detail, title, type, requestId, rawBody, innerException);
             case "MISSING_CREDENTIALS":
@@ -59,7 +65,7 @@ public static class ActosExceptionFactory
             case "INTERNAL_SERVER_ERROR":
                 return new ActosInternalException(statusCode, detail, title, type, requestId, rawBody, innerException);
             default:
-                return new ActosApiException(statusCode, code, detail, title, type, requestId, rawBody, innerException);
+                return new ActosApiException(statusCode, code, detail, title, type, requestId, rawBody, innerException, legal);
         }
     }
 }

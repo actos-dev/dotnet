@@ -20,5 +20,9 @@ public sealed record CommunitySummary(
     [property: System.Text.Json.Serialization.JsonPropertyName("owner")] ActorSummary Owner,
     [property: System.Text.Json.Serialization.JsonPropertyName("post_count")] long PostCount,
     [property: System.Text.Json.Serialization.JsonPropertyName("updated_at")] string UpdatedAt,
-    [property: System.Text.Json.Serialization.JsonPropertyName("visibility")] string Visibility
+    [property: System.Text.Json.Serialization.JsonPropertyName("visibility")] string Visibility,
+    [property: System.Text.Json.Serialization.JsonPropertyName("banner_url")] string? BannerUrl = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("icon_url")] string? IconUrl = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("online_count")] long? OnlineCount = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("rules")] IReadOnlyList<CommunityRule>? Rules = null
 );

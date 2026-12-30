@@ -1,4 +1,5 @@
 using System.Text;
+using Actos.Models;
 
 namespace Actos.Errors;
 
@@ -35,6 +36,9 @@ public class ActosApiException : ActosException
     /// <summary>The raw problem+json body as received, when one was returned.</summary>
     public string? RawBody { get; }
 
+    /// <summary>Legal document links returned on <c>TERMS_ACCEPTANCE_REQUIRED</c> responses, when present.</summary>
+    public LegalProblemLinks? Legal { get; }
+
     /// <summary>
     /// Creates a new <see cref="ActosApiException"/>.
     /// </summary>
@@ -46,6 +50,7 @@ public class ActosApiException : ActosException
     /// <param name="requestId">Correlation id, if any.</param>
     /// <param name="rawBody">The raw problem+json body, if any.</param>
     /// <param name="innerException">The cause of this error, if any (if <see langword="null"/>, none).</param>
+    /// <param name="legal">Legal document links from the problem body, if any.</param>
     internal ActosApiException(
         int statusCode,
         string errorCode,
@@ -54,7 +59,8 @@ public class ActosApiException : ActosException
         string? type,
         string? requestId,
         string? rawBody,
-        Exception? innerException = null)
+        Exception? innerException = null,
+        LegalProblemLinks? legal = null)
         : base(BuildMessage(statusCode, errorCode, detail, title, requestId), innerException)
     {
         StatusCode = statusCode;
@@ -64,6 +70,7 @@ public class ActosApiException : ActosException
         Type = type;
         RequestId = requestId;
         RawBody = rawBody;
+        Legal = legal;
     }
 
     /// <summary>
